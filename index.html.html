@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1F3A5F">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Wholesale Orders</title>
+<style>
+:root{--navy:#1F3A5F;--teal:#0E7C7B;--bg:#F3F4F6;--line:#D1D5DB;--mut:#6B7280;--hh:52px}
+*{box-sizing:border-box}
+body{margin:0;font:15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:#1F2937}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+header h1{flex:1;margin:0;font-size:17px;text-align:center}
+header button{background:none;border:0;color:#fff;font-size:24px;width:36px;height:30px}
+#net{font-size:11px;padding:2px 8px;border-radius:9px;background:#15803D}#net.off{background:#B45309}
+#pb{display:none;position:fixed;top:0;left:0;right:0;height:3px;z-index:30;background:linear-gradient(90deg,transparent,#34D399,transparent);background-size:40% 100%;background-repeat:no-repeat;animation:slide 1s linear infinite}
+main{max-width:480px;margin:0 auto;padding:12px 12px 24px}
+main.fit{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+label{font-size:13px;color:var(--mut)}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;margin:2px 0 10px}
+.btn{display:block;width:100%;padding:15px;border-radius:8px;border:1px solid var(--line);background:#fff;font:inherit;margin:0 0 10px;text-align:center;text-decoration:none;color:inherit}
+.btn.p{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600;font-size:17px;padding:18px}
+.btn.na{background:#FEF2F2;border-color:#FCA5A5;color:#B91C1C;font-weight:600}
+.btn.gd{background:#ECFDF5;border-color:#6EE7B7;color:#047857;font-weight:600}
+.btn.wa{background:#25D366;border-color:#25D366;color:#fff;font-weight:600;font-size:17px;padding:16px}
+.btn.dlv{background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;font-weight:600}
+.btn:disabled{opacity:.6}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:12px}
+a{color:var(--teal);font-weight:600;cursor:pointer}
+.sync{background:#FFF4D6;border:1px solid #F59E0B;border-radius:8px;padding:12px;display:flex;justify-content:space-between;color:#92400E;font-weight:600;margin-top:14px}
+.tag{font-size:11px;padding:2px 8px;border-radius:9px;color:#fff;background:#6B7280}
+.tag.synced{background:#15803D}.tag.pending{background:#B45309}.tag.rejected,.tag.failed{background:#B91C1C}
+.tot{font-size:18px;font-weight:700;color:var(--teal);margin:10px 0}
+.ok{color:#15803D;font-weight:600;text-align:center}
+.warn{color:#B45309;font-size:12px}
+.neg{color:#B91C1C;font-weight:600}.zero{color:#B45309;font-weight:600}
+#toast{display:none;position:fixed;left:16px;right:16px;bottom:80px;background:#111827;color:#fff;padding:12px;border-radius:8px;text-align:center;z-index:40}
+.mini{padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--navy)}
+.mini.wa{background:#25D366;border-color:#25D366;color:#fff}
+.acts{display:flex;gap:8px;margin-top:8px}
+
+/* ---- Select Customer: frozen search + route box ---- */
+.stick{position:sticky;top:var(--hh);z-index:4;background:var(--bg);margin:0 -12px 6px;padding:8px 12px 2px}
+.stick input,.stick select{margin:0 0 8px}
+.cb{flex:none;width:auto;padding:9px 11px;margin:0;font-size:13px;border-radius:8px;border:1px solid var(--teal);background:#fff;color:var(--teal);font-weight:600}
+.cc{font-size:11px;margin-top:2px}.cc.good{color:#15803D}.cc.bad{color:#B91C1C}
+.dn{opacity:.65;background:#F9FAFB}
+
+/* ---- New Order: scrolling table + review bar always visible ---- */
+.ordwrap{display:flex;flex-direction:column;height:calc(100vh - var(--hh) - 22px - env(safe-area-inset-bottom));height:calc(100dvh - var(--hh) - 22px - env(safe-area-inset-bottom))}
+.otop .flt{display:flex;gap:8px}
+.otop .flt select{flex:1;margin:6px 0 6px}.otop .flt input{flex:1.3;margin:6px 0 6px}
+.dl{border:1px solid #93C5FD;background:#EFF6FF;color:#1D4ED8;border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;font-weight:600;white-space:nowrap}
+.tbl{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px}
+.tbl table{width:100%;border-collapse:collapse}
+.tbl thead th{position:sticky;top:0;z-index:1;background:#E5E7EB;font-size:12px;text-align:left;padding:7px 8px;color:#374151}
+.tbl td{padding:7px 8px;border-top:1px solid #EEF0F3;vertical-align:middle}
+.tbl tr.has td{background:#F0FDFA}
+.pn{font-weight:600;line-height:1.25}
+.am{font-size:12px;color:var(--teal);font-weight:600}
+.th-rate{width:78px}.th-qty{width:128px}
+.ri,.qi{margin:0;padding:8px 4px;text-align:center;font-weight:700;border-radius:8px}
+.ri{width:72px;background:#EFF6FF;border:1.5px solid #93C5FD;color:#1D4ED8}
+.ri.chg{background:#FEF3C7;border-color:#F59E0B;color:#92400E}
+.qi{width:44px;background:#FFF7ED;border:1.5px solid #FDBA74;color:#C2410C}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{width:32px;height:36px;border-radius:8px;border:0;font-size:20px;background:#E5E7EB}
+.qty button.pl{background:var(--teal);color:#fff}
+.selo{font-weight:400;margin-left:6px;white-space:nowrap}
+.selo input{width:auto;margin:0 3px 0 0;vertical-align:-2px}
+.sumbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--navy);color:#fff;border-radius:8px;padding:10px 12px;margin-top:8px;font-weight:600}
+.sumbar button{background:#fff;color:var(--navy);border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:700}
+.revlist{max-height:42vh;overflow:auto}
+
+/* ---- Delivery picker ---- */
+.ov{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;border-radius:14px 14px 0 0;width:100%;max-width:480px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:fadeUp .25s ease both}
+.sheet h3{margin:0 0 10px;color:var(--navy)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
+.chips button{flex:1;padding:10px 6px;border-radius:8px;border:1px solid var(--line);background:#F9FAFB;font:inherit;font-size:13px}
+.chips button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.on{border-color:var(--teal);background:#ECFDF5;font-weight:600}
+[hidden]{display:none!important}
+.mut.un{color:#6D28D9;font-weight:600}
+.mut.st{color:#047857;font-weight:600}
+.rep{margin-top:14px}
+.rg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.rg div{border-radius:8px;padding:9px 4px;text-align:center;background:#F3F4F6}
+.rg b{display:block;font-size:20px;line-height:1.2}
+.rg span{font-size:11px;color:var(--mut)}
+.rg .b{background:#EFF6FF}.rg .b b{color:#1D4ED8}
+.rg .g{background:#ECFDF5}.rg .g b{color:#047857}
+.rg .t{background:#F0FDFA}.rg .t b{color:#0E7C7B}
+.rg .r{background:#FEF2F2}.rg .r b{color:#B91C1C}
+.rg .o{background:#FFF7ED}.rg .o b{color:#C2410C}
+.rg .n{background:#E8EEF7}.rg .n b{color:#1F3A5F;font-size:15px;padding-top:3px}
+.rdt input{margin:2px 0 6px}
+.rdr{display:flex;gap:8px}.rdr>div{flex:1}
+.rck{display:flex;align-items:center;gap:6px;margin-bottom:6px}.rck input{width:auto;margin:0}
+.dtb{max-height:220px;overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:8px}
+.dtb table{width:100%;border-collapse:collapse;font-size:13px}
+.dtb th{position:sticky;top:0;background:#E5E7EB;text-align:left;padding:6px 8px;font-size:12px}
+.dtb td{padding:6px 8px;border-top:1px solid #EEF0F3}
+
+/* ---- Animations ---- */
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slide{from{background-position:-40% 0}to{background-position:140% 0}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes drive{0%{transform:translateX(-34px)}50%{transform:translateX(34px)}100%{transform:translateX(-34px)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+main.enter{animation:fadeUp .28s ease both}
+main.leave{opacity:0;transform:translateY(-14px);transition:opacity .35s ease,transform .35s ease}
+.login-wrap{text-align:center;padding-top:6vh}
+.logo{font-size:56px;animation:floaty 2.6s ease-in-out infinite}
+.lt{margin:6px 0 18px;color:var(--navy)}
+.login-card{text-align:left;animation:fadeUp .6s ease both}
+.login-card.shake{animation:shake .45s ease}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid #fff5;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:6px}
+.ldr{text-align:center;padding:14px 4px 8px}
+.cartwrap{height:70px;overflow:hidden}
+.cart{display:inline-block;font-size:54px;animation:drive 1.3s ease-in-out infinite}
+.pbar{height:10px;border-radius:6px;background:#E5E7EB;overflow:hidden;margin:6px 0 12px}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0E7C7B,#34D399);border-radius:6px;transition:width .25s ease}
+.lstep{font-weight:600;color:var(--navy);animation:pulse 1.4s ease-in-out infinite}
+.done{text-align:center;padding:10px 0}
+.done h3{margin:10px 0 2px;color:var(--navy);animation:fadeUp .4s .45s ease both}
+.chk{width:84px;height:84px;animation:pop .5s ease both}
+.chk circle,.chk path{stroke:#15803D;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.chk circle{animation:draw .6s ease forwards}
+.chk path{animation:draw .4s .5s ease forwards}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+body{background:#FCFBF9 url('bg.png') center / min(100vw,600px) no-repeat fixed}
+</style></head>
+<body>
+<header><button id="back" hidden>&lsaquo;</button><h1 id="title">Wholesale Orders</h1><span id="net"></span></header>
+<div id="pb"></div>
+<main id="view"></main>
+<div id="toast"></div>
+<script>
+/* ===== SETTINGS: paste your Apps Script Web app URL (ends with /exec) ===== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzH1ixuxXkBC5z_o9J3yUw-AoUjYFXwVWLnh1PM_dgTk-fZ35vEnoLhOo41xbAHzh2r/exec';
+const MODE_CALL = 'Telecalling', MODE_WA = 'WhatsApp';              // order mode is set automatically from the call screen
+const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+const $ = s => document.querySelector(s), view = $('#view');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => Number(n).toLocaleString('en-IN');
+const r2 = n => Math.round(n * 100) / 100;
+const fmt = t => new Date(t).toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+const fmtY = t => new Date(t).toLocaleString('en-IN', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+const hhmm = t => new Date(t).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const isToday = t => new Date(t).toDateString() === new Date().toDateString();
+const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3500); };
+const uid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+const setHH = () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+addEventListener('resize', setHH);
+/* short delivery text for the app, full text for WhatsApp */
+const dtFmt = t => { const d = new Date(t), now = new Date(), tm = new Date(); tm.setDate(now.getDate() + 1);
+  const day = d.toDateString() === now.toDateString() ? 'Today' : d.toDateString() === tm.toDateString() ? 'Tomorrow'
+    : d.toLocaleDateString('en-IN', {weekday:'short', day:'2-digit', month:'short'});
+  return day + ', ' + hhmm(d); };
+const dtFull = t => new Date(t).toLocaleString('en-IN', {weekday:'short', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+const dvLabel = () => S.draft && S.draft.delivery ? '\u{1F69A} Delivery: ' + dtFmt(S.draft.delivery) : '\u{1F69A} Expected delivery time';
+
+/* ===== Phone storage (IndexedDB) ===== */
+let _db;
+const open = () => _db || (_db = new Promise((ok, no) => {
+  const r = indexedDB.open('orderapp', 2);                           // v2 adds the "calls" store
+  r.onupgradeneeded = () => {
+    const d = r.result;
+    if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+    if (!d.objectStoreNames.contains('orders')) d.createObjectStore('orders', {keyPath: 'orderId'});
+    if (!d.objectStoreNames.contains('calls')) d.createObjectStore('calls', {keyPath: 'logId'});
+  };
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+}));
+const tx = async (store, mode, fn) => { const d = await open(); return new Promise((ok, no) => {
+  const t = d.transaction(store, mode), req = fn(t.objectStore(store));
+  t.oncomplete = () => ok(req && req.result); t.onerror = () => no(t.error); }); };
+const kvGet = k => tx('kv', 'readonly', s => s.get(k));
+const kvSet = (k, v) => tx('kv', 'readwrite', s => s.put(v, k));
+const kvDel = k => tx('kv', 'readwrite', s => s.delete(k));
+const ordPut = o => tx('orders', 'readwrite', s => s.put(o));
+const ordGet = id => tx('orders', 'readonly', s => s.get(id));
+const ordAll = () => tx('orders', 'readonly', s => s.getAll());
+const callPut = l => tx('calls', 'readwrite', s => s.put(l));
+const callAll = () => tx('calls', 'readonly', s => s.getAll());
+
+/* ===== State ===== */
+const S = {user: null, name: '', userId: '', pin: '', branch: '', customers: [], products: [], done: null, syncedAt: null, draft: null, view: '', arg: null};
+let F = {cat: '', q: '', sel: false}, syncing = false;
+let CF = {route: '', q: '', showDone: false};                        // customer screen filters (remembered)
+const saveDraft = () => kvSet('draft', S.draft);
+const isPend = o => o.status === 'pending' || o.status === 'failed';
+
+/* ===== Server calls ===== */
+async function api(body) {
+  const r = await fetch(API_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify({...body, name: S.name, userId: S.userId, pin: S.pin, branch: S.branch})});
+  return r.json();
+}
+async function refreshData() {
+  S.lastPull = Date.now();
+  const r = await api({action: 'getMasterData'});
+  if (!r.ok) throw new Error(r.error);
+  Object.assign(S, {customers: r.customers, products: r.products, syncedAt: r.syncedAt,
+    done: {day: new Date().toDateString(), map: r.done || {}}});
+  await kvSet('customers', r.customers); await kvSet('products', r.products);
+  await kvSet('syncedAt', r.syncedAt); await kvSet('done', S.done);
+  await importToday(r);
+  return r;
+}
+/* Today's orders and calls live on the server. They are put back on the phone, so Today's Orders and
+   the report stay complete after logout / login. Unsent changes made on this phone are never overwritten. */
+async function importToday(r) {
+  const srvTs = Date.parse(r.syncedAt) || Date.now();
+  const have = new Map((await ordAll()).map(o => [o.orderId, o]));
+  for (const so of (r.orders || [])) {
+    const loc = have.get(so.orderId);
+    if (loc && (loc.status !== 'synced' || loc.edited)) continue;
+    const items = so.items || [];
+    await ordPut({orderId: so.orderId, customerId: so.customerId, shopName: so.shopName || shopOf(so.customerId),
+      orderDateTime: so.orderDateTime, orderMode: so.orderMode, total: so.total, remarks: so.remarks || '', items,
+      expectedDelivery: so.expectedDelivery || '', status: 'synced', edited: false,
+      createdAt: Date.parse(so.orderDateTime) || Date.now(), rev: loc ? (loc.rev || 0) : 0,
+      srv: items.map(i => ({sku: i.sku, quantity: i.quantity})), syncedTs: srvTs,
+      priceChanged: loc ? !!loc.priceChanged : !!so.priceChanged, changed: loc ? (loc.changed || []) : [],
+      editedAt: loc ? loc.editedAt : (so.edited ? Date.parse(so.orderDateTime) : undefined)});
+  }
+  const haveCalls = new Set((await callAll()).map(l => l.logId));
+  for (const sc of (r.calls || [])) {
+    if (haveCalls.has(sc.logId)) continue;
+    await callPut({logId: sc.logId, customerId: sc.customerId, shopName: sc.shopName || shopOf(sc.customerId),
+      callDateTime: sc.callDateTime, callStatus: sc.status, altPhone: sc.altPhone || '', remarks: sc.remarks || '',
+      status: 'synced', createdAt: Date.parse(sc.callDateTime) || Date.now()});
+  }
+}
+async function doLogin(u, p, branch) {                               // ONE call: checks PIN + branch and downloads everything
+  S.name = u.trim(); S.userId = ''; S.pin = p.trim(); S.branch = branch;
+  const r = await refreshData();
+  S.user = r.user; S.userId = r.user.userId; S.branch = branch;
+  await kvSet('auth', {name: S.name, userId: S.userId, pin: S.pin, user: S.user});
+  await kvSet('branch', branch);
+}
+async function syncNow(silent) {
+  if (syncing || !S.user) return;
+  if (!navigator.onLine) { if (!silent) toast('No internet. Orders stay saved on the phone.'); return; }
+  syncing = true; $('#pb').style.display = 'block';
+  try {
+    /* --- orders (new + edited) --- */
+    const list = (await ordAll()).filter(isPend);
+    for (let i = 0; i < list.length; i += 10) {                      // small batches
+      const batch = list.slice(i, i + 10);
+      const r = await api({action: 'submitOrders', orders: batch.map(o => ({orderId: o.orderId, customerId: o.customerId,
+        orderDateTime: o.orderDateTime, orderMode: o.orderMode, total: o.total, remarks: o.remarks, items: o.items,
+        expectedDelivery: o.expectedDelivery || '', edit: !!o.edited}))});
+      if (!r.ok) { toast(r.code === 'AUTH' ? 'PIN changed. Log out and log in again.' : r.error); break; }
+      for (const x of r.results) {
+        const o = batch.find(b => b.orderId === x.orderId); if (!o) continue;
+        if (['saved', 'updated', 'duplicate'].includes(x.status)) {  // confirmed by server
+          const srv = o.items.map(i => ({sku: i.sku, quantity: i.quantity}));
+          const cur = await ordGet(o.orderId);
+          if (cur && (cur.rev || 0) !== (o.rev || 0)) {              // edited again while syncing: keep it pending
+            Object.assign(cur, {srv, syncedTs: Date.now()}); await ordPut(cur); continue;
+          }
+          Object.assign(o, {status: 'synced', edited: false, message: '', srv, syncedTs: Date.now(),
+            priceChanged: !!x.priceChanged, changed: x.changedItems || []});
+        } else { o.status = x.status === 'rejected' ? 'rejected' : 'failed'; o.message = x.message || ''; }
+        await ordPut(o);
+      }
+    }
+    /* --- call logs --- */
+    const calls = (await callAll()).filter(isPend);
+    for (let i = 0; i < calls.length; i += 20) {
+      const batch = calls.slice(i, i + 20);
+      const r = await api({action: 'submitCallLogs', logs: batch.map(l => ({logId: l.logId, customerId: l.customerId,
+        callDateTime: l.callDateTime, status: l.callStatus, remarks: l.remarks || '', altPhone: l.altPhone || ''}))});
+      if (!r.ok) { if (!silent || r.code === 'AUTH') toast(r.code === 'AUTH' ? 'PIN changed. Log out and log in again.' : r.error); break; }
+      for (const x of r.results) {
+        const l = batch.find(b => b.logId === x.logId); if (!l) continue;
+        if (x.status === 'saved' || x.status === 'duplicate') l.status = 'synced';
+        else { l.status = x.status === 'rejected' ? 'rejected' : 'failed'; l.message = x.message || ''; }
+        await callPut(l);
+      }
+    }
+    try { await refreshData(); } catch (e) {}                        // catalogue, stock and today's done list
+    if (!silent) toast('Sync finished');
+  } catch (e) { if (!silent) toast('Sync failed. It will retry.'); }
+  syncing = false; $('#pb').style.display = 'none';
+  if (['home', 'orders', 'prices'].includes(S.view)) go(S.view, S.arg);
+}
+
+/* ===== Navigation ===== */
+const TITLES = {login: 'Wholesale Orders', home: 'Wholesale Orders', customers: 'Select Customer', call: 'Call Log', order: 'New Order',
+  review: 'Review Order', orders: 'Orders', prices: 'Price List', saved: 'Order Saved'};
+const PARENT = {customers: 'home', call: 'customers', order: 'customers', review: 'order', orders: 'home', prices: 'home'};
+function go(v, a) {
+  S.view = v; S.arg = a; $('#title').textContent = TITLES[v]; $('#back').hidden = !PARENT[v];
+  view.classList.toggle('fit', v === 'order');
+  view.classList.remove('enter', 'leave'); void view.offsetWidth; view.classList.add('enter');
+  V[v](a); window.scrollTo(0, 0);
+}
+$('#back').onclick = async () => {
+  if (S.view === 'order' && S.draft && S.draft.editId) {              // leaving an edit: drop the edit draft
+    S.draft = null; await kvDel('draft'); return go('orders', 'today');
+  }
+  go(PARENT[S.view]);
+};
+const netBadge = () => { const n = $('#net'); n.textContent = navigator.onLine ? 'Online' : 'Offline'; n.className = navigator.onLine ? '' : 'off'; };
+addEventListener('online', () => { netBadge(); syncNow(true); }); addEventListener('offline', netBadge);
+
+/* ===== Order helpers ===== */
+const shopOf = id => (S.customers.find(c => c.customerId === id) || {}).shopName || id;
+const branchOf = id => (S.customers.find(c => c.customerId === id) || {}).branch || '';
+const branchName = () => !S.branch || S.branch === '*' ? 'All branches' : S.branch;
+const nb = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const inBranch = () => !S.branch || S.branch === '*' ? S.customers : S.customers.filter(c => nb(c.branch) === nb(S.branch));
+const canSwitch = () => !(S.user && S.user.branch) || S.user.role === 'admin';      // users tied to a branch cannot change it
+const rateOf = p => { const r = S.draft.rate && S.draft.rate[p.sku]; return Number.isFinite(r) && r >= 0 ? r : p.latestPrice; };
+function calc() {
+  const items = S.products.filter(p => S.draft.qty[p.sku]).map(p => {
+    const q = S.draft.qty[p.sku], rt = rateOf(p);
+    return {sku: p.sku, productName: p.productName, unit: p.unit, quantity: q, appliedPrice: rt, amount: r2(q * rt)};
+  });
+  return {items, total: r2(items.reduce((s, i) => s + i.amount, 0))};
+}
+function pick(id, mode) {
+  const d = S.draft;
+  if (d && d.customerId !== id && Object.keys(d.qty).length && !confirm('Discard the unfinished draft for ' + shopOf(d.customerId) + '?')) return;
+  if (!d || d.customerId !== id || d.editId) { S.draft = {customerId: id, qty: {}, rate: {}, delivery: '', mode: mode || MODE_CALL, remarks: ''}; saveDraft(); }
+  F = {cat: '', q: '', sel: false}; go('order');
+}
+async function editOrder(id) {
+  const o = await ordGet(id); if (!o) return toast('Order not found');
+  if (!isToday(o.createdAt)) return toast("Only today's orders can be edited");
+  const d = S.draft;
+  if (d && Object.keys(d.qty).length && !confirm('Discard the unfinished draft for ' + shopOf(d.customerId) + '?')) return;
+  const qty = {}, rate = {}, missing = [];
+  o.items.forEach(i => {
+    const p = S.products.find(x => x.sku === i.sku);
+    if (!p) return missing.push(i.productName);
+    qty[i.sku] = i.quantity;
+    if (i.appliedPrice !== p.latestPrice) rate[i.sku] = i.appliedPrice;     // keep the agreed price
+  });
+  S.draft = {customerId: o.customerId, qty, rate, mode: o.orderMode, remarks: o.remarks || '', editId: o.orderId,
+    delivery: o.expectedDelivery ? ymd(new Date(o.expectedDelivery)) + 'T' + hhmm24(o.expectedDelivery) : ''};
+  await saveDraft();
+  if (missing.length) toast('Not in the price list any more, removed: ' + missing.join(', '));
+  F = {cat: '', q: '', sel: false}; go('order');
+}
+const hhmm24 = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+async function saveOrder() {
+  const {items, total} = calc();
+  if (!items.length) return toast('Add at least one item');
+  const d = S.draft, dl = d.delivery ? new Date(d.delivery).toISOString() : '';
+  let o;
+  if (d.editId) {
+    o = await ordGet(d.editId); if (!o) return toast('Order not found');
+    Object.assign(o, {items, total, remarks: d.remarks, orderMode: d.mode, expectedDelivery: dl,
+      status: 'pending', edited: true, rev: (o.rev || 0) + 1, message: '', editedAt: Date.now()});
+  } else {
+    o = {orderId: S.userId + '-' + uid(), customerId: d.customerId, shopName: shopOf(d.customerId),
+      orderDateTime: new Date().toISOString(), orderMode: d.mode, total, remarks: d.remarks, items,
+      expectedDelivery: dl, status: 'pending', createdAt: Date.now(), rev: 0};
+  }
+  await ordPut(o);                                                   // saved on the phone first
+  S.draft = null; await kvDel('draft');
+  go('saved', o); syncNow(true);
+}
+async function saveCall(customerId, callStatus, altPhone, remarks) {
+  const l = {logId: S.userId + '-CL-' + uid(), customerId, shopName: shopOf(customerId),
+    callDateTime: new Date().toISOString(), callStatus, altPhone: altPhone || '', remarks: remarks || '', status: 'pending', createdAt: Date.now()};
+  await callPut(l);                                                  // saved on the phone first
+  const cu = S.customers.find(x => x.customerId === customerId);     // remember the alternative number on this phone too
+  if (cu && l.altPhone && cu.altMobile !== l.altPhone) { cu.altMobile = l.altPhone; await kvSet('customers', S.customers); }
+  syncNow(true);
+  return l;
+}
+
+/* Stock balance helper. Balance = morning stock - TODAY's orders.
+   The server figure already holds orders it has seen; this adds orders only on THIS phone.
+   When editing an order, that order's own quantities are given back first. */
+async function stockCtx(excludeId) {
+  const used = {}, back = {}, lim = S.syncedAt ? Date.parse(S.syncedAt) : 0;
+  const add = (m, items, sign) => (items || []).forEach(i => m[i.sku] = (m[i.sku] || 0) + sign * i.quantity);
+  (await ordAll()).forEach(o => {
+    if (!isToday(o.createdAt)) return;
+    const srv = o.srv || (o.status === 'synced' ? o.items : null);   // what the server holds for this order
+    const inServer = srv && (o.syncedTs || 0) <= lim;                // ...and the server figure already counts it
+    if (o.orderId === excludeId) { if (inServer) add(back, srv, 1); return; }
+    add(used, o.status === 'rejected' ? (srv || []) : o.items, 1);
+    if (inServer) add(used, srv, -1);
+  });
+  return {used, back};
+}
+async function logout() {
+  if ((await ordAll()).some(isPend) || (await callAll()).some(isPend)) return toast('Sync the pending items before logging out.');
+  if (!confirm('Log out?')) return;
+  for (const k of ['auth', 'customers', 'products', 'syncedAt', 'draft', 'done']) await kvDel(k);
+  await tx('orders', 'readwrite', s => s.clear());
+  await tx('calls', 'readwrite', s => s.clear());
+  RP.staff = ''; Object.assign(S, {user: null, draft: null, done: null, branch: ''}); go('login');
+}
+
+/* ===== Today's report (calls and orders made on this phone today) ===== */
+async function todayReport() {
+  const todayStr = new Date().toDateString(), today = DAY_NAMES[new Date().getDay()];
+  const calls = (await callAll()).filter(l => isToday(l.createdAt));
+  const orders = (await ordAll()).filter(o => o.status !== 'rejected' && isToday(o.createdAt));
+  const done = {};
+  if (S.done && S.done.day === todayStr) Object.assign(done, S.done.map);
+  calls.forEach(l => { if (String(l.callStatus).startsWith('Connected')) done[l.customerId] = 'call'; });
+  orders.forEach(o => { done[o.customerId] = 'order'; });
+  const mine = inBranch().filter(c => (c.days || []).includes(today));
+  const cnt = st => calls.filter(l => l.callStatus === st).length;
+  return {toCall: mine.filter(c => !done[c.customerId]).length, connOrder: cnt('Connected'), connNo: cnt('Connected - No Order'),
+    notAtt: cnt('Not Attended'), orders: orders.length, value: r2(orders.reduce((a, o) => a + o.total, 0))};
+}
+
+/* ===== Report on Home: one date, or From date - To date ===== */
+let RP = {range: false, d: '', f: '', t: '', key: ''};
+const tiles = (R, firstLabel) => `<div class="rg">
+  <div class="b"><b>${R.first}</b><span>${firstLabel}</span></div>
+  <div class="g"><b>${R.connOrder}</b><span>Connected - order</span></div>
+  <div class="t"><b>${R.connNo}</b><span>Connected - no order</span></div>
+  <div class="r"><b>${R.notAtt}</b><span>Not attended</span></div>
+  <div class="o"><b>${R.orders}</b><span>Orders taken</span></div>
+  <div class="n"><b>Rs. ${money(R.value)}</b><span>Order value</span></div></div>`;
+const dayTable = days => `<div class="dtb"><table><thead><tr><th>Date</th><th>Calls</th><th>Orders</th><th>Value</th></tr></thead><tbody>${days.map(d =>
+  `<tr><td>${new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', {day: '2-digit', month: 'short'})}</td><td>${d.calls}</td><td>${d.orders}</td><td>Rs. ${money(d.value)}</td></tr>`).join('')}</tbody></table></div>`;
+function initReport() {
+  const today = ymd(new Date());
+  if (!RP.d) RP.d = today; if (!RP.f) RP.f = today; if (!RP.t) RP.t = today;
+  $('#rd').onchange = e => { RP.d = e.target.value || today; renderReport(); };
+  $('#rf').onchange = e => { RP.f = e.target.value || today; renderReport(); };
+  $('#rt2').onchange = e => { RP.t = e.target.value || today; renderReport(); };
+  $('#rr').onchange = e => { RP.range = e.target.checked; if (RP.range) { RP.f = RP.d; RP.t = RP.d; } else RP.d = RP.f; renderReport(); };
+  if ($('#rs2')) $('#rs2').onchange = e => { RP.staff = e.target.value; renderReport(); };
+  renderReport();
+}
+async function renderReport() {
+  const today = ymd(new Date());
+  $('#rd').value = RP.d; $('#rf').value = RP.f; $('#rt2').value = RP.t; $('#rr').checked = RP.range;
+  $('#r1').hidden = RP.range; $('#r2').hidden = !RP.range;
+  const from = RP.range ? RP.f : RP.d, to = RP.range ? RP.t : RP.d;
+  const lbl = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {day: '2-digit', month: 'short', year: 'numeric'});
+  $('#rtitle').textContent = from === to ? (from === today ? "Today's report" : 'Report: ' + lbl(from)) : 'Report: ' + lbl(from) + ' to ' + lbl(to);
+  const body = $('#rbody');
+  if (from > to) { body.innerHTML = '<p class="warn">The From date is after the To date.</p>'; return; }
+  if (from === today && to === today && !RP.staff) {                              // today: works offline, includes items not yet synced
+    const R = await todayReport();
+    if (S.view !== 'home') return;
+    body.innerHTML = tiles({...R, first: R.toCall}, 'Still to call') + '<p class="mut" style="margin:8px 0 0">Your calls and orders for today.</p>';
+    return;
+  }
+  if (!navigator.onLine) { body.innerHTML = '<p class="warn">Internet is needed to view other dates.</p>'; return; }
+  body.innerHTML = '<p class="mut">Loading report...</p>';
+  const key = RP.key = from + '|' + to + '|' + (RP.staff || '');
+  try {
+    const r = await api({action: 'getReport', from, to, staff: RP.staff || ''});
+    if (RP.key !== key || S.view !== 'home') return;                 // dates were changed while loading
+    if (!r.ok) { body.innerHTML = `<p class="warn">${esc(r.error)}</p>`; return; }
+    const T = r.totals;
+    body.innerHTML = tiles({...T, first: T.calls}, 'Total calls') + (r.days.length > 1 ? dayTable(r.days) : '')
+      + (r.days.length ? '' : '<p class="mut" style="margin:8px 0 0">No calls or orders in this period.</p>');
+  } catch (e) { if (RP.key === key) body.innerHTML = '<p class="warn">Could not load the report. Check the internet.</p>'; }
+}
+
+/* ===== WhatsApp message ===== */
+function waText(o) {
+  const L = ['*Order Details*', 'Customer: ' + o.shopName,
+    'Date: ' + new Date(o.createdAt).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}), ''];
+  o.items.forEach((i, k) => L.push((k + 1) + '. ' + i.productName + '\n    ' + i.quantity + ' ' + i.unit + ' x Rs. ' + money(i.appliedPrice) + ' = Rs. ' + money(i.amount)));
+  L.push('', '*Total: Rs. ' + money(o.total) + '*');
+  if (o.expectedDelivery) L.push('Expected delivery: ' + dtFull(o.expectedDelivery));
+  if (o.remarks) L.push('Remarks: ' + o.remarks);
+  L.push('', 'Thank you!');
+  return L.join('\n');
+}
+function sendWA(o) {
+  const c = S.customers.find(x => x.customerId === o.customerId);
+  let n = String((c && (c.mobile || c.altMobile)) || '').replace(/\D/g, '');
+  if (n.length === 11 && n[0] === '0') n = n.slice(1);
+  if (n.length === 10) n = '91' + n;
+  if (!n) return toast('This customer has no mobile number');
+  window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(waText(o)), '_blank');
+}
+
+const shareWA = o => window.open('https://wa.me/?text=' + encodeURIComponent(waText(o)), '_blank');   // you choose the chat or group
+
+/* ===== Expected delivery picker ===== */
+function pickDelivery(after) {
+  const cur = S.draft.delivery ? S.draft.delivery.split('T') : [];
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="sheet"><h3>Expected delivery time</h3>
+  <label>Day</label><div class="chips" id="dch"><button data-d="0">Today</button><button data-d="1">Tomorrow</button><button data-d="2">Day after</button></div>
+  <input type="date" id="dd" min="${ymd(new Date())}" value="${cur[0] || ''}">
+  <label>Time</label><div class="chips" id="tch"><button data-t="09:00">Morning 9 AM</button><button data-t="14:00">Afternoon 2 PM</button><button data-t="17:00">Evening 5 PM</button></div>
+  <input type="time" id="dt" value="${cur[1] || ''}">
+  <button class="btn p" id="ok">Set delivery time</button><button class="btn" id="clr">Clear</button><button class="btn" id="cx">Cancel</button></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.onclick = e => { if (e.target === ov) close(); };
+  ov.querySelector('#dch').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    const d = new Date(); d.setDate(d.getDate() + Number(b.dataset.d)); ov.querySelector('#dd').value = ymd(d); };
+  ov.querySelector('#tch').onclick = e => { const b = e.target.closest('button'); if (b) ov.querySelector('#dt').value = b.dataset.t; };
+  ov.querySelector('#cx').onclick = close;
+  ov.querySelector('#clr').onclick = () => { S.draft.delivery = ''; saveDraft(); close(); after(); };
+  ov.querySelector('#ok').onclick = () => {
+    const d = ov.querySelector('#dd').value, t = ov.querySelector('#dt').value || '10:00';
+    if (!d) return toast('Choose the delivery day');
+    if (new Date(d + 'T' + t).getTime() < Date.now() - 60000) return toast('That time has already passed');
+    S.draft.delivery = d + 'T' + t; saveDraft(); close(); after();
+  };
+}
+
+/* ===== Branch picker (change branch after login) ===== */
+function pickBranch(after) {
+  const list = [...new Set(S.customers.map(c => c.branch).filter(Boolean))].sort();
+  const cur = S.branch || '*';
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="sheet"><h3>Select branch</h3>${list.map(b => `<button class="btn${b === cur ? ' on' : ''}" data-b="${esc(b)}">${esc(b)}</button>`).join('')}
+  <button class="btn${cur === '*' ? ' on' : ''}" data-b="*">All branches</button><button class="btn" id="cx">Cancel</button></div>`;
+  document.body.appendChild(ov);
+  ov.onclick = async e => {
+    if (e.target === ov || e.target.id === 'cx') return ov.remove();
+    const b = e.target.closest('[data-b]'); if (!b) return;
+    S.branch = b.dataset.b; CF.route = ''; await kvSet('branch', S.branch); ov.remove(); after();
+  };
+}
+
+/* ===== Screens ===== */
+const V = {};
+V.login = (st = {}) => {
+  view.innerHTML = `<div class="login-wrap"><img class="logo" src="front.png" alt="" style="width:180px;max-width:80%"><h2 class="lt">Wholesale Orders</h2>
+  <div class="card login-card${st.shake ? ' shake' : ''}" id="lc"><div id="lf"><label>Name</label><select id="u"><option value="">Loading names...</option></select>
+  <label>Branch</label><select id="br"><option value="">Loading branches...</option></select>
+  <label>PIN</label><input id="p" type="password" inputmode="numeric" autocomplete="current-password">
+  <button class="btn p" id="go">Login</button><p class="mut" id="m">${esc(st.msg || 'The first login needs internet.')}</p></div></div></div>`;
+  /* branch dropdown: last list is remembered, the fresh list comes from the sheet */
+  const fill = async (list, keep) => {
+    const sel = $('#br'); if (!sel) return;
+    const want = keep || st.branch || (await kvGet('branch')) || '';
+    sel.innerHTML = '<option value="">Select branch</option>' + list.map(b => `<option ${b === want ? 'selected' : ''}>${esc(b)}</option>`).join('')
+      + `<option value="*"${want === '*' ? ' selected' : ''}>All branches</option>`;
+  };
+  (async () => {
+    const cached = (await kvGet('branchList')) || [];
+    if (cached.length) await fill(cached);
+    if (!navigator.onLine) { if (!cached.length) await fill([]); return; }
+    try {
+      const r = await api({action: 'branches'});
+      if (r.ok && r.branches) { await kvSet('branchList', r.branches); await fill(r.branches, $('#br') ? $('#br').value : ''); }
+      else if (!cached.length) { await fill([]); if ($('#m')) $('#m').textContent = 'Could not load branches. Choose All branches.'; }
+    } catch (e) { if (!cached.length) { await fill([]); if ($('#m')) $('#m').textContent = 'Could not load branches. Choose All branches.'; } }
+  })();
+  const fillNames = list => { const s = $('#u'); if (!s) return; const want = s.value || st.uid || '';
+    s.innerHTML = '<option value="">Select name</option>' + list.map(n => `<option ${n === want ? 'selected' : ''}>${esc(n)}</option>`).join(''); };
+  (async () => {
+    fillNames((await kvGet('nameList')) || []);
+    try { const r = await api({action: 'branches'}); if (r.names) { await kvSet('nameList', r.names); fillNames(r.names); } } catch (e) {}
+  })();
+  let busy = false;
+  const run = async () => {
+    if (busy) return;
+    const m = $('#m'), u = $('#u').value, p = $('#p').value, br = $('#br').value;
+    if (API_URL.includes('PASTE_')) return m.textContent = 'Set API_URL in index.html first.';
+    if (!navigator.onLine) return m.textContent = 'No internet. Connect once to log in.';
+    if (!u.trim() || !p.trim()) return m.textContent = 'Enter your name and PIN';
+    if (!br) return m.textContent = 'Select your branch';
+    busy = true;
+    /* loading animation: driving cart + progress bar + steps while the data downloads */
+    $('#lf').innerHTML = `<div class="ldr"><div class="cartwrap"><span class="cart">&#128722;</span></div>
+      <div class="pbar"><i id="pf"></i></div><div class="lstep" id="ls">Checking user and PIN...</div>
+      <div class="mut" style="margin-top:8px">Downloading customers, prices and stock. Please wait.</div></div>`;
+    let pct = 4; const pf = $('#pf'), ls = $('#ls');
+    const steps = [[0, 'Checking user and PIN...'], [22, 'Downloading customers...'], [50, 'Downloading price list and stock...'], [78, 'Almost ready...']];
+    const tm = setInterval(() => { pct += (92 - pct) * 0.05; pf.style.width = pct + '%';
+      ls.textContent = steps.filter(s => pct >= s[0]).pop()[1]; }, 180);
+    pf.style.width = pct + '%';
+    try {
+      await doLogin(u, p, br);
+      clearInterval(tm); pf.style.width = '100%'; ls.textContent = 'Done';
+      setTimeout(() => {
+        $('#lf').innerHTML = `<div class="done"><svg class="chk" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" pathLength="1"/>
+          <path d="M14 27l8 8 16-17" pathLength="1"/></svg><h3>Welcome, ${esc(S.user.name)}</h3><div class="mut">&#127970; ${esc(branchName())}</div><div class="mut">Opening your orders...</div></div>`;
+        setTimeout(() => view.classList.add('leave'), 1000);
+        setTimeout(() => { view.classList.remove('leave'); go('home'); }, 1350);
+      }, 300);
+    } catch (e) {
+      clearInterval(tm); busy = false;
+      V.login({uid: u, branch: br, shake: true, msg: e.message === 'Failed to fetch' ? 'Cannot reach the server. Check the URL and internet.' : e.message});
+    }
+  };
+  $('#go').onclick = run;
+  view.onkeydown = e => { if (e.key === 'Enter' && S.view === 'login' && $('#go')) run(); };
+};
+
+V.home = async () => {
+  const pend = (await ordAll()).filter(isPend).length + (await callAll()).filter(isPend).length;
+  const n = S.draft ? Object.keys(S.draft.qty).length : 0;
+  view.innerHTML = `<div class="row"><b>Welcome, ${esc(S.user.name)}</b><a id="lo">Logout</a></div>
+  <p class="mut">&#127970; Branch: <b>${esc(branchName())}</b> ${canSwitch() ? '&middot; <a id="bc">Change</a>' : ''}<br>Last sync: ${S.syncedAt ? fmt(S.syncedAt) : 'never'}</p>
+  ${n ? `<button class="btn" id="dr">${S.draft.editId ? 'Continue editing' : 'Continue draft'}: ${esc(shopOf(S.draft.customerId))} (${n} items)</button>` : ''}
+  <button class="btn p" id="n">+ New Order</button>
+  <button class="btn" id="t">Today's Orders</button>
+  <button class="btn" id="q">Draft / Pending Sync Orders</button>
+  <button class="btn" id="pl">Latest Price List</button>
+  <div class="sync"><span>Sync: ${pend} pending</span><a id="sy">Sync now</a></div>
+  <div class="card rep"><div class="row"><b id="rtitle">Today's report</b><span class="mut">${esc(branchName())}</span></div>
+  ${S.user.role === 'admin' ? `<label>Telecaller</label><select id="rs2"><option value="">All staff</option>${(S.user.staff || []).map(x => `<option value="${esc(x.userId)}" ${x.userId === RP.staff ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
+  <div class="rdt">
+    <div id="r1"><label>Date</label><input type="date" id="rd" max="${ymd(new Date())}"></div>
+    <div id="r2" class="rdr" hidden><div><label>From date</label><input type="date" id="rf" max="${ymd(new Date())}"></div>
+    <div><label>To date</label><input type="date" id="rt2" max="${ymd(new Date())}"></div></div>
+    <label class="mut rck"><input type="checkbox" id="rr">From date - to date</label>
+  </div>
+  <div id="rbody"></div></div>`;
+  $('#lo').onclick = logout; if ($('#bc')) $('#bc').onclick = () => pickBranch(() => go('home')); $('#n').onclick = () => go('customers');
+  $('#t').onclick = () => go('orders', 'today'); $('#q').onclick = () => go('orders', 'pending');
+  $('#pl').onclick = () => go('prices'); $('#sy').onclick = () => syncNow(false);
+  if (n) $('#dr').onclick = () => { F = {cat: '', q: '', sel: false}; go('order'); };
+  initReport();
+};
+
+/* Only TODAY's assigned customers. Connected (or already ordered) customers drop off the list. */
+V.customers = async () => {
+  const todayStr = new Date().toDateString(), today = DAY_NAMES[new Date().getDay()];
+  const done = {};                                                   // customerId -> 'call' | 'order'
+  if (S.done && S.done.day === todayStr) Object.assign(done, S.done.map);
+  const last = {};
+  (await callAll()).filter(l => isToday(l.createdAt)).sort((a, b) => a.createdAt - b.createdAt).forEach(l => {
+    last[l.customerId] = l;
+    if (String(l.callStatus).startsWith('Connected')) done[l.customerId] = 'call';
+  });
+  (await ordAll()).forEach(o => { if (o.status !== 'rejected' && isToday(o.createdAt)) done[o.customerId] = 'order'; });
+  if (S.view !== 'customers') return;
+
+  const mine = inBranch().filter(c => (c.days || []).includes(today))
+    .sort((a, b) => (a.seq ?? 9999) - (b.seq ?? 9999) || a.shopName.localeCompare(b.shopName));
+  const routes = [...new Set(mine.map(c => c.route).filter(Boolean))].sort();
+  if (CF.route && !routes.includes(CF.route)) CF.route = '';
+  const nDone = mine.filter(c => done[c.customerId]).length;
+
+  view.innerHTML = `<div class="stick"><input id="s" placeholder="Search shop / mobile number" autocomplete="off" value="${esc(CF.q)}">
+  <select id="rt"><option value="">All Routes</option>${routes.map(r => `<option ${r === CF.route ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+  <div class="row" style="margin-bottom:6px"><span class="mut" id="cn"></span>
+  <label class="mut"><input type="checkbox" id="sd" style="width:auto;margin:0 4px 0 0;vertical-align:-2px" ${CF.showDone ? 'checked' : ''}>Show completed (${nDone})</label></div></div>
+  <div id="l"></div>`;
+  setHH();
+  const draw = () => {
+    const q = CF.q.toLowerCase();
+    const list = mine.filter(c => (CF.showDone || !done[c.customerId]) && (!CF.route || c.route === CF.route) &&
+      (c.shopName + ' ' + c.mobile + ' ' + (c.altMobile || '') + ' ' + c.route).toLowerCase().includes(q));
+    $('#cn').textContent = branchName() + ' \u00B7 ' + (mine.length - nDone) + ' to call today';
+    $('#l').innerHTML = list.map(c => {
+      const lc = last[c.customerId], dn = done[c.customerId];
+      const lab = lc && String(lc.callStatus).startsWith('Connected') ? (lc.callStatus.includes('No Order') ? 'Connected - no order' : 'Connected')
+        : dn === 'order' ? 'Order taken' : dn ? 'Connected' : '';
+      const cs = dn ? `<div class="cc good">&#10003; ${lab}</div>`
+        : lc ? `<div class="cc bad">&#10007; Not attended at ${hhmm(lc.createdAt)}</div>` : '';
+      return `<div class="card row${dn ? ' dn' : ''}"><div class="grow" data-c="${esc(c.customerId)}"><b>${esc(c.shopName)}</b>
+      <div class="mut">${esc(c.route)} &middot; ${esc(c.mobile)}</div>${cs}</div>
+      <button class="cb" data-call="${esc(c.customerId)}">&#128222; Call Log</button></div>`;
+    }).join('') || `<p class="mut" style="text-align:center;margin-top:24px">${mine.length ? 'All customers for today are done.' : 'No customers are scheduled for today in ' + esc(branchName()) + '. Tick today\'s day column in the Customers sheet, or change the branch on Home.'}</p>`;
+  };
+  $('#s').oninput = e => { CF.q = e.target.value; draw(); };
+  $('#rt').onchange = e => { CF.route = e.target.value; draw(); };
+  $('#sd').onchange = e => { CF.showDone = e.target.checked; draw(); };
+  draw();
+  $('#l').onclick = e => {
+    const el = e.target.closest('[data-call],[data-c]'); if (el) go('call', el.dataset.call || el.dataset.c);
+  };
+};
+
+V.call = async id => {
+  const c = S.customers.find(x => x.customerId === id); if (!c) return go('customers');
+  const prev = (await callAll()).filter(l => l.customerId === id && isToday(l.createdAt)).sort((a, b) => b.createdAt - a.createdAt);
+  if (S.view !== 'call') return;
+  view.innerHTML = `<div class="card"><b style="font-size:17px">${esc(c.shopName)}</b>
+  <div class="mut">${esc(c.route)}${c.branch ? ' &middot; ' + esc(c.branch) : ''} &middot; ${esc(c.mobile) || 'no mobile number'}</div></div>
+  ${c.mobile ? `<a class="btn" href="tel:${esc(c.mobile)}">&#128222; Dial 1: ${esc(c.mobile)}</a>` : ''}
+  ${c.altMobile ? `<a class="btn" href="tel:${esc(c.altMobile)}">&#128222; Dial 2: ${esc(c.altMobile)}</a>` : ''}
+  
+  
+  <button class="btn p" id="cn">&#10003; Connected - Take Order</button>
+  <button class="btn gd" id="cx">&#10003; Connected - No Order</button>
+  <div class="card" id="rbox" hidden><label>Remarks - why no order? (optional)</label>
+    <textarea id="rm" rows="2" maxlength="300" placeholder="e.g. has stock, will order tomorrow"></textarea>
+    <button class="btn gd" id="rs" style="margin:0">Save - Connected, No Order</button></div>
+  <button class="btn na" id="na">&#10007; Not Attended</button>
+  <button class="btn" id="sk">&#128172; Skip call - New Order (WhatsApp)</button>
+  ${prev.length ? `<p class="mut">Today's calls</p>` + prev.map(l => `<div class="card row"><span>${l.callStatus === 'Not Attended' ? '&#10007;' : '&#10003;'} ${esc(l.callStatus)}
+    <span class="mut">&middot; ${hhmm(l.createdAt)}${l.remarks ? ' &middot; ' + esc(l.remarks) : ''}</span></span>
+    <span class="tag ${l.status}">${l.status === 'pending' ? 'Pending sync' : l.status}</span></div>`).join('') : ''}`;
+  const lock = () => view.querySelectorAll('button').forEach(b => b.disabled = true);
+  const alt = () => '';
+  const okAlt = () => { const a = alt(); if (a && (a.length < 8 || a.length > 15)) { toast('Enter a valid alternative number (8 to 15 digits)'); return false; } return true; };
+  $('#cn').onclick = async () => { if (!okAlt()) return; lock(); await saveCall(id, 'Connected', alt()); pick(id, MODE_CALL); };
+  $('#cx').onclick = () => { $('#cx').hidden = true; $('#rbox').hidden = false; $('#rm').focus(); $('#rbox').scrollIntoView({behavior: 'smooth', block: 'center'}); };
+  $('#rs').onclick = async () => { if (!okAlt()) return; const rm = $('#rm').value.trim(); lock(); await saveCall(id, 'Connected - No Order', alt(), rm); toast('Saved: connected, no order'); go('customers'); };
+  $('#na').onclick = async () => { if (!okAlt()) return; lock(); await saveCall(id, 'Not Attended', alt()); toast('Saved: not attended'); go('customers'); };
+  $('#sk').onclick = () => pick(id, MODE_WA);                        // no call log, order taken on WhatsApp
+};
+
+/* Items in one scrolling table. The Review bar sits under the table, always visible. */
+V.order = async () => {
+  const D0 = S.draft; if (!D0) return go('customers');
+  $('#title').textContent = D0.editId ? 'Edit Order' : 'New Order';
+  const ctx = await stockCtx(D0.editId);
+  if (S.view !== 'order' || !S.draft) return;
+  const cats = [...new Set(S.products.map(p => p.category))].sort();
+  const prod = {}; S.products.forEach(p => prod[p.sku] = p);
+  const left = p => p.availableStock == null ? null
+    : r2(p.availableStock + (ctx.back[p.sku] || 0) - (ctx.used[p.sku] || 0) - (S.draft.qty[p.sku] || 0));
+  const stockHtml = p => { const r = left(p);
+    return r === null ? '' : r < 0 ? `<span class="neg">Stock short by ${money(-r)}</span>` : r === 0 ? '<span class="zero">No stock left</span>' : `Stock: ${money(r)} ${esc(p.unit)}`; };
+
+  view.innerHTML = `<div class="ordwrap"><div class="otop">
+    <div class="row"><div class="grow"><b>${esc(shopOf(S.draft.customerId))}</b><div class="mut">${branchOf(S.draft.customerId) ? esc(branchOf(S.draft.customerId)) + ' &middot; ' : ''}Prices synced: ${S.syncedAt ? fmt(S.syncedAt) : '-'}</div></div>
+    <button class="dl" id="dv">${dvLabel()}</button></div>
+    <div class="flt"><select id="c"><option value="">All Categories</option>${cats.map(c => `<option ${c === F.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    <input id="s" placeholder="Search product or SKU" value="${esc(F.q)}" autocomplete="off"></div></div>
+    <div class="tbl"><table><thead><tr><th>Item <label class="selo"><input type="checkbox" id="x" ${F.sel ? 'checked' : ''}>selected only</label></th>
+    <th class="th-rate">Rate</th><th class="th-qty">Qty</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="sumbar"><span id="bs"></span><button id="rv">Review &rsaquo;</button></div></div>`;
+
+  const bar = () => { const {items, total} = calc(); $('#bs').innerHTML = `${items.length} items &middot; Rs. ${money(total)}`; };
+  const rowHtml = p => {
+    const q = S.draft.qty[p.sku] || 0, rt = rateOf(p), chg = rt !== p.latestPrice;
+    return `<tr data-sku="${esc(p.sku)}" class="${q ? 'has' : ''}"><td><div class="pn">${esc(p.productName)}</div>
+      <div class="mut un">${esc(p.unit)}${chg ? ' &middot; list Rs. ' + money(p.latestPrice) : ''}</div>
+      ${p.landingCost != null ? `<div class="mut">Landing cost: Rs. ${money(p.landingCost)}</div>` : ''}
+      <div class="mut st">${p.availableStock == null ? '' : stockHtml(p)}</div>
+      <div class="am">${q ? 'Rs. ' + money(r2(q * rt)) : ''}</div></td>
+      <td><input class="ri${chg ? ' chg' : ''}" inputmode="decimal" value="${rt}" aria-label="Rate"></td>
+      <td><div class="qty"><button data-d="-1">-</button><input class="qi" inputmode="numeric" value="${q}" aria-label="Quantity"><button class="pl" data-d="1">+</button></div></td></tr>`;
+  };
+  const draw = () => {
+    const f = F.q.toLowerCase();
+    $('#tb').innerHTML = S.products.filter(p => (!F.cat || p.category === F.cat) && (!f || (p.productName + ' ' + p.sku).toLowerCase().includes(f)) &&
+      (!F.sel || S.draft.qty[p.sku])).map(rowHtml).join('') || '<tr><td colspan="3" class="mut">No products found.</td></tr>';
+  };
+  const upd = tr => {                                                // refresh one row without redrawing the table
+    const sku = tr.dataset.sku, p = prod[sku], q = S.draft.qty[sku] || 0, rt = rateOf(p), chg = rt !== p.latestPrice;
+    tr.classList.toggle('has', !!q);
+    tr.querySelector('.ri').classList.toggle('chg', chg);
+    tr.querySelector('.un').innerHTML = esc(p.unit) + (chg ? ' &middot; list Rs. ' + money(p.latestPrice) : '');
+    if (p.availableStock != null) tr.querySelector('.st').innerHTML = stockHtml(p);
+    tr.querySelector('.am').textContent = q ? 'Rs. ' + money(r2(q * rt)) : '';
+    bar();
+  };
+  const setQty = (sku, n) => { if (n) S.draft.qty[sku] = n; else delete S.draft.qty[sku]; saveDraft(); };
+
+  const tb = $('#tb');
+  tb.addEventListener('click', e => {
+    const b = e.target.closest('button[data-d]'); if (!b) return;
+    const tr = b.closest('tr'), sku = tr.dataset.sku;
+    const n = Math.min(100000, Math.max(0, (S.draft.qty[sku] || 0) + Number(b.dataset.d)));
+    setQty(sku, n); tr.querySelector('.qi').value = n; upd(tr);
+  });
+  tb.addEventListener('input', e => {
+    const t = e.target, tr = t.closest('tr'); if (!tr) return;
+    const sku = tr.dataset.sku;
+    if (t.classList.contains('qi')) {                                // quantity: whole numbers only
+      const dg = t.value.replace(/\D/g, '').slice(0, 6);
+      if (dg !== t.value) t.value = dg;
+      setQty(sku, Math.min(100000, Number(dg || 0)));
+    } else if (t.classList.contains('ri')) {                         // rate: editable per order
+      const v = parseFloat(t.value);
+      if (Number.isFinite(v) && v >= 0) S.draft.rate[sku] = v; else delete S.draft.rate[sku];
+      saveDraft();
+    } else return;
+    upd(tr);
+  });
+  tb.addEventListener('focusin', e => { if (e.target.tagName === 'INPUT') e.target.select(); });
+  tb.addEventListener('focusout', e => {
+    const t = e.target; if (!t.classList) return;
+    const tr = t.closest('tr'); if (!tr) return;
+    const sku = tr.dataset.sku, p = prod[sku];
+    if (t.classList.contains('ri')) {
+      const rt = rateOf(p); t.value = rt;
+      if (rt === p.latestPrice) delete S.draft.rate[sku];
+      saveDraft(); upd(tr);
+    } else if (t.classList.contains('qi')) t.value = S.draft.qty[sku] || 0;
+  });
+  $('#c').onchange = e => { F.cat = e.target.value; draw(); };
+  $('#s').oninput = e => { F.q = e.target.value; draw(); };
+  $('#x').onchange = e => { F.sel = e.target.checked; draw(); };
+  $('#dv').onclick = () => pickDelivery(() => { $('#dv').textContent = dvLabel(); });
+  $('#rv').onclick = () => calc().items.length ? go('review') : toast('Add at least one item');
+  draw(); bar();
+};
+
+V.review = () => {
+  const {items, total} = calc();
+  if (!items.length) return go('order');
+  view.innerHTML = `<b>${esc(shopOf(S.draft.customerId))}</b>
+  <div class="card revlist" style="margin-top:8px">${items.map(i => `<div class="row"><span>${esc(i.productName)}: ${i.quantity} x ${money(i.appliedPrice)}</span><span>${money(i.amount)}</span></div>`).join('')}</div>
+  <div class="tot">Total: Rs. ${money(total)}</div>
+  <label>Expected delivery time</label>
+  <button class="btn dlv" id="dv">${dvLabel()}</button>
+  <label>Remarks (optional)</label><textarea id="r" rows="3" maxlength="500">${esc(S.draft.remarks)}</textarea>
+  <button class="btn p" id="sv">${S.draft.editId ? 'Save Changes' : 'Save Order'}</button>`;
+  $('#dv').onclick = () => pickDelivery(() => { $('#dv').textContent = dvLabel(); });
+  $('#r').oninput = e => { S.draft.remarks = e.target.value; saveDraft(); };
+  $('#sv').onclick = e => { e.target.disabled = true; saveOrder(); };
+};
+
+V.saved = o => {
+  view.innerHTML = `<div class="card"><p class="ok">${o.edited ? 'Changes saved on phone' : 'Saved on phone'} - Pending sync</p>
+  <p style="text-align:center"><b>${esc(o.shopName)}</b><br>Rs. ${money(o.total)}</p>
+  ${o.expectedDelivery ? `<p class="mut" style="text-align:center">&#128666; Delivery: ${dtFull(o.expectedDelivery)}</p>` : ''}
+  <p class="mut" style="text-align:center">It uploads automatically when internet is available.</p></div>
+  <button class="btn wa" id="wa">&#128242; Send order on WhatsApp</button>
+  <button class="btn" id="ws">&#128101; Share to WhatsApp group</button>
+  <button class="btn p" id="td">&larr; Back to Today's Order</button>
+  <button class="btn" id="h">Back to Home</button>`;
+  $('#wa').onclick = () => sendWA(o);
+  $('#ws').onclick = () => shareWA(o);
+  $('#td').onclick = () => go('customers');                          // today's customer list, ready for the next call
+  $('#h').onclick = () => go('home');
+};
+
+V.orders = async kind => {
+  if (kind === 'today' && navigator.onLine && !syncing && Date.now() - (S.lastPull || 0) > 30000) {   // pick up orders made on other phones / before logout
+    S.lastPull = Date.now();
+    refreshData().then(() => { if (S.view === 'orders' && S.arg === 'today') go('orders', 'today'); }).catch(() => {});
+  }
+  let os = (await ordAll()).sort((a, b) => b.createdAt - a.createdAt);
+  os = kind === 'today' ? os.filter(o => isToday(o.createdAt)) : os.filter(o => o.status !== 'synced');
+  const cl = kind === 'pending' ? (await callAll()).filter(l => l.status !== 'synced').sort((a, b) => b.createdAt - a.createdAt) : [];
+  if (S.view !== 'orders') return;
+  const live = os.filter(o => o.status !== 'rejected');
+  $('#title').textContent = kind === 'today' ? "Today's Orders (" + live.length + ')' : 'Draft / Pending Orders';
+  const sum = kind === 'today' ? `<div class="card row"><div><b>${new Date().toLocaleDateString('en-IN', {weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'})}</b>
+    <div class="mut">${live.length} order${live.length === 1 ? '' : 's'}${os.length > live.length ? ' &middot; ' + (os.length - live.length) + ' rejected' : ''}</div></div>
+    <b style="color:var(--teal)">Rs. ${money(r2(live.reduce((a, o) => a + o.total, 0)))}</b></div>` : '';
+  const d = kind === 'pending' && S.draft && Object.keys(S.draft.qty).length
+    ? `<div class="card row"><div><b>${esc(shopOf(S.draft.customerId))}</b><div class="mut">${S.draft.editId ? 'Unfinished edit' : 'Unfinished draft'}</div></div><a id="dr">Open</a></div>` : '';
+  const calls = cl.length ? '<p class="mut">Call logs waiting to sync</p>' + cl.map(l => `<div class="card"><div class="row"><b>${esc(l.shopName)}</b>
+    <span class="tag ${l.status}">${l.status === 'pending' ? 'Pending sync' : l.status}</span></div>
+    <div class="mut">${fmt(l.createdAt)} &middot; ${esc(l.callStatus)}${l.remarks ? ' &middot; ' + esc(l.remarks) : ''}</div>${l.message ? `<div class="warn">${esc(l.message)}</div>` : ''}</div>`).join('') : '';
+  view.innerHTML = sum + d + (os.map(o => `<div class="card"><div class="row"><b>${esc(o.shopName)}</b><span class="tag ${o.status}">${o.status === 'pending' ? 'Pending sync' : o.status}</span></div>
+    <div class="mut">${fmtY(o.createdAt)} &middot; ${esc(o.orderMode)} &middot; ${o.items.length} items &middot; Rs. ${money(o.total)}${o.edited || o.editedAt ? ' &middot; edited' : ''}</div>
+    ${o.expectedDelivery ? `<div class="mut">&#128666; ${dtFmt(o.expectedDelivery)}</div>` : ''}
+    ${o.priceChanged && (o.changed || []).length ? `<div class="warn">Sheet price changed since this order. Agreed price kept: ${o.changed.map(c => esc(c.sku) + ' ' + c.appliedPrice + ' (now ' + c.currentPrice + ')').join(', ')}</div>` : ''}
+    ${o.message ? `<div class="warn">${esc(o.message)}</div>` : ''}
+    <div class="acts">${isToday(o.createdAt) ? `<button class="mini" data-edit="${esc(o.orderId)}">&#9999;&#65039; Edit</button>` : ''}
+    <button class="mini wa" data-send="${esc(o.orderId)}">&#128242; Send</button><button class="mini" data-share="${esc(o.orderId)}">&#128101; Share to group</button></div></div>`).join('') || (d || calls ? '' : '<p class="mut">No orders here.</p>')) + calls;
+  if (d) $('#dr').onclick = () => { F = {cat: '', q: '', sel: false}; go('order'); };
+  const byId = {}; os.forEach(o => byId[o.orderId] = o);             // no await before window.open (popup blockers)
+  view.onclick = e => {
+    const ed = e.target.closest('[data-edit]'), sd = e.target.closest('[data-send]');
+    const sh = e.target.closest('[data-share]');
+    if (sh) shareWA(byId[sh.dataset.share]);
+    else if (ed) editOrder(ed.dataset.edit);
+    else if (sd && byId[sd.dataset.send]) sendWA(byId[sd.dataset.send]);
+  };
+};
+
+V.prices = () => {
+  view.innerHTML = `<p class="mut">Prices synced: ${S.syncedAt ? fmt(S.syncedAt) : '-'}</p><input id="s" placeholder="Search product" autocomplete="off"><div id="l"></div>`;
+  const draw = () => { const q = $('#s').value.toLowerCase();
+    $('#l').innerHTML = S.products.filter(p => (p.productName + p.sku + p.category).toLowerCase().includes(q)).map(p =>
+      `<div class="card row"><div><b>${esc(p.productName)}</b><div class="mut">${esc(p.category)}</div></div><b>Rs. ${money(p.latestPrice)} / ${esc(p.unit)}</b></div>`).join(''); };
+  $('#s').oninput = draw; draw();
+};
+
+/* ===== Start ===== */
+(async function boot() {
+  netBadge(); setHH();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  const a = await kvGet('auth');
+  if (!a) return go('login');
+  Object.assign(S, {name: a.name || a.user.name, userId: a.userId, pin: a.pin, user: a.user, customers: (await kvGet('customers')) || [],
+    products: (await kvGet('products')) || [], syncedAt: await kvGet('syncedAt'), done: (await kvGet('done')) || null,
+    branch: (await kvGet('branch')) || '', draft: (await kvGet('draft')) || null});
+  if (S.draft) { S.draft.rate = S.draft.rate || {}; S.draft.delivery = S.draft.delivery || ''; }
+  go('home'); syncNow(true);
+})();
+</script>
+</body></html>
