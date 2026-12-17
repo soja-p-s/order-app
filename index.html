@@ -66,7 +66,7 @@ a{color:var(--teal);font-weight:600;cursor:pointer}
 .ri,.qi{margin:0;padding:8px 4px;text-align:center;font-weight:700;border-radius:8px}
 .ri{width:72px;background:#EFF6FF;border:1.5px solid #93C5FD;color:#1D4ED8}
 .ri.chg{background:#FEF3C7;border-color:#F59E0B;color:#92400E}
-.qi{width:44px;background:#FFF7ED;border:1.5px solid #FDBA74;color:#C2410C}
+.qi{width:58px;background:#FFF7ED;border:1.5px solid #FDBA74;color:#C2410C}
 .qty{display:flex;align-items:center;gap:4px}
 .qty button{width:32px;height:36px;border-radius:8px;border:0;font-size:20px;background:#E5E7EB}
 .qty button.pl{background:var(--teal);color:#fff}
@@ -325,6 +325,7 @@ const branchName = () => !S.branch || S.branch === '*' ? 'All branches' : S.bran
 const nb = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const inBranch = () => !S.branch || S.branch === '*' ? S.customers : S.customers.filter(c => nb(c.branch) === nb(S.branch));
 const canSwitch = () => !(S.user && S.user.branch) || S.user.role === 'admin';      // users tied to a branch cannot change it
+const isKg = u => /^(kg|kgs|kilo|kilogram|kilograms)$/i.test(String(u).trim());
 const rateOf = p => { const r = S.draft.rate && S.draft.rate[p.sku]; return Number.isFinite(r) && r >= 0 ? r : p.latestPrice; };
 function calc() {
   const items = S.products.filter(p => S.draft.qty[p.sku]).map(p => {
@@ -487,6 +488,7 @@ function waText(o) {
   return L.join('\n');
 }
 function sendWA(o) {
+  return shareWA(o);          // a number link cannot carry an image, so you pick the chat
   const c = S.customers.find(x => x.customerId === o.customerId);
   let n = String((c && (c.mobile || c.altMobile)) || '').replace(/\D/g, '');
   if (n.length === 11 && n[0] === '0') n = n.slice(1);
@@ -495,7 +497,40 @@ function sendWA(o) {
   window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(waText(o)), '_blank');
 }
 
-const shareWA = o => window.open('https://wa.me/?text=' + encodeURIComponent(waText(o)), '_blank');   // you choose the chat or group
+function orderImage(o) {
+  const W = 720, cv = document.createElement('canvas'), x = cv.getContext('2d'), L = [];
+  const font = (size, bold) => (bold ? 'bold ' : '') + size + 'px system-ui, sans-serif';
+  const add = (text, size = 26, bold = false, color = '#1F2937') => {
+    x.font = font(size, bold); let line = '';
+    String(text).split(/\s+/).forEach(w => {
+      if (line && x.measureText(line + ' ' + w).width > W - 64) { L.push([line, size, bold, color]); line = w; }
+      else line = line ? line + ' ' + w : w;
+    });
+    L.push([line, size, bold, color]);
+  };
+  add('Order Details', 36, true, '#1F3A5F');
+  add(o.shopName, 30, true);
+  add('Date: ' + new Date(o.createdAt).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}), 24, false, '#6B7280');
+  add(' ', 16);
+  o.items.forEach((i, k) => { add((k + 1) + '. ' + i.productName, 26, true);
+    add(i.quantity + ' ' + i.unit + ' x Rs. ' + money(i.appliedPrice) + ' = Rs. ' + money(i.amount), 24); add(' ', 8); });
+  add('Total: Rs. ' + money(o.total), 34, true, '#0E7C7B');
+  if (o.expectedDelivery) add('Expected delivery: ' + dtFull(o.expectedDelivery), 24);
+  if (o.remarks) add('Remarks: ' + o.remarks, 24);
+  add('Thank you!', 26);
+  cv.width = W; cv.height = 64 + L.reduce((s, l) => s + l[1] * 1.4, 0);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height);
+  let y = 32; x.textBaseline = 'top';
+  L.forEach(([t, size, bold, color]) => { x.font = font(size, bold); x.fillStyle = color; x.fillText(t, 32, y); y += size * 1.4; });
+  return cv.toDataURL('image/png');
+}
+function shareWA(o) {
+  const url = orderImage(o), bytes = Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
+  const file = new File([bytes], 'order-' + o.orderId + '.png', {type: 'image/png'});
+  if (navigator.canShare && navigator.canShare({files: [file]})) return navigator.share({files: [file]}).catch(() => {});
+  const a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
+  toast('Image downloaded. Attach it in WhatsApp.');
+}   // you choose the chat or group
 
 /* ===== Expected delivery picker ===== */
 function pickDelivery(after) {
@@ -743,7 +778,7 @@ V.order = async () => {
       <div class="mut st">${p.availableStock == null ? '' : stockHtml(p)}</div>
       <div class="am">${q ? 'Rs. ' + money(r2(q * rt)) : ''}</div></td>
       <td><input class="ri${chg ? ' chg' : ''}" inputmode="decimal" value="${rt}" aria-label="Rate"></td>
-      <td><div class="qty"><button data-d="-1">-</button><input class="qi" inputmode="numeric" value="${q}" aria-label="Quantity"><button class="pl" data-d="1">+</button></div></td></tr>`;
+      <td><div class="qty"><button data-d="-1">-</button><input class="qi" inputmode="${isKg(p.unit) ? 'decimal' : 'numeric'}" value="${q}" aria-label="Quantity"><button class="pl" data-d="1">+</button></div></td></tr>`;
   };
   const draw = () => {
     const f = F.q.toLowerCase();
@@ -766,15 +801,16 @@ V.order = async () => {
     const b = e.target.closest('button[data-d]'); if (!b) return;
     const tr = b.closest('tr'), sku = tr.dataset.sku;
     const n = Math.min(100000, Math.max(0, (S.draft.qty[sku] || 0) + Number(b.dataset.d)));
-    setQty(sku, n); tr.querySelector('.qi').value = n; upd(tr);
+    const m = Math.round(n * 1000) / 1000; setQty(sku, m); tr.querySelector('.qi').value = m; upd(tr);
   });
   tb.addEventListener('input', e => {
     const t = e.target, tr = t.closest('tr'); if (!tr) return;
     const sku = tr.dataset.sku;
     if (t.classList.contains('qi')) {                                // quantity: whole numbers only
-      const dg = t.value.replace(/\D/g, '').slice(0, 6);
+      const dg = isKg(prod[sku].unit) ? t.value.replace(',', '.').replace(/[^\d.]/g, '').match(/^\d{0,6}(\.\d{0,3})?/)[0]
+        : t.value.replace(/\D/g, '').slice(0, 6);
       if (dg !== t.value) t.value = dg;
-      setQty(sku, Math.min(100000, Number(dg || 0)));
+      setQty(sku, Math.min(100000, Number(dg) || 0));
     } else if (t.classList.contains('ri')) {                         // rate: editable per order
       const v = parseFloat(t.value);
       if (Number.isFinite(v) && v >= 0) S.draft.rate[sku] = v; else delete S.draft.rate[sku];
@@ -875,6 +911,11 @@ V.prices = () => {
       `<div class="card row"><div><b>${esc(p.productName)}</b><div class="mut">${esc(p.category)}</div></div><b>Rs. ${money(p.latestPrice)} / ${esc(p.unit)}</b></div>`).join(''); };
   $('#s').oninput = draw; draw();
 };
+
+/* every minute: upload anything still waiting (only while the app is open) */
+setInterval(async () => {
+  if (S.user && navigator.onLine && ((await ordAll()).some(isPend) || (await callAll()).some(isPend))) syncNow(true);
+}, 60000);
 
 /* ===== Start ===== */
 (async function boot() {
